@@ -399,6 +399,31 @@ table.dt tr:hover td{background:var(--accent-soft)}
 .versus-col.old li::before{content:"✕";color:var(--danger);font-weight:700;flex-shrink:0}
 .versus-col.new li::before{content:"✓";color:var(--success);font-weight:700;flex-shrink:0}
 
+/* Auxiliary layout helpers */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:768px){.grid-2{grid-template-columns:1fr}}
+.bar-track{height:8px;background:var(--accent-soft);border-radius:99px;overflow:hidden;margin:4px 0 6px}
+.bar-fill{height:100%;border-radius:99px;transition:width .6s cubic-bezier(.4,0,.2,1)}
+.design-img{height:120px;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:32px;font-family:'Playfair Display',serif;text-shadow:0 2px 8px rgba(0,0,0,.3);position:relative;overflow:hidden}
+.design-img::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.35),transparent 60%)}
+.design-body{padding:10px 0 0}
+
+/* Old vs New (sales-pitch versus) */
+.vs-hero{padding:28px;text-align:center;border-radius:24px;background:var(--card);border:1px solid var(--card-border);margin-bottom:18px;background-image:var(--stage-light);position:relative;overflow:hidden}
+.vs-hero h2{font-size:clamp(22px,4vw,32px);margin-bottom:6px}
+.vs-hero p{color:var(--muted);font-size:14px;max-width:560px;margin:0 auto}
+
+/* Assistant chat module (when nav-loaded) */
+.text-xs{font-size:11.5px}
+
+/* Logo symbol picker */
+.symbol-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.symbol-pick{aspect-ratio:1;border-radius:12px;background:var(--accent-soft);display:grid;place-items:center;cursor:pointer;font-size:20px;border:2px solid transparent;transition:all .2s}
+.symbol-pick:hover,.symbol-pick.active{border-color:var(--accent);background:var(--grad-1);color:#fff}
+
+/* Range input nicer */
+input[type=range]{accent-color:var(--accent);width:100%;height:6px}
+
 .chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
 .chart-card{background:var(--card);border:1px solid var(--card-border);border-radius:16px;padding:14px}
 .chart-card h4{font-size:14px;margin-bottom:10px;font-weight:700}
@@ -528,6 +553,7 @@ const fmt=(n)=>{const c=State?.settings?.currency?.symbol||'₹';return c+(Math.
 const dt=d=>{if(!d)return'—';try{return new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}catch(e){return d}};
 const tm=t=>{if(!t)return'';if(t.includes(':')&&t.length<=5)return t;try{return new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}catch(e){return t}};
 const today=()=>new Date().toISOString().slice(0,10);
+const ymStr=()=>new Date().toISOString().slice(0,7);
 const uid=(p='id')=>p+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const daysBetween=(a,b)=>Math.floor((new Date(a)-new Date(b))/86400000);
@@ -2020,142 +2046,271 @@ Renderers.insights_after=function(){
   drawChart('cMix','doughnut',{labels:Object.keys(tc),datasets:[{data:Object.values(tc),backgroundColor:['#a78bfa','#22d3ee','#f472b6','#34d399','#fbbf24','#fb7185','#60a5fa']}]});
 };
 
-/* ============ VERSUS (DUELS) ============ */
+/* ============ OLD DIARY vs DECOROS — sales screen ============ */
 Renderers.versus=function(){
-  const f=State.filters.versus||(State.filters.versus={mode:'months',a:'',b:''});
-  if(f.mode==='months'){
-    const ym=ymStr;const months={};State.payments.forEach(p=>{const m=p.date.slice(0,7);months[m]=months[m]||{rev:0,exp:0,cnt:0};if(!['Refund','Vendor Payment','Staff Payment'].includes(p.type))months[m].rev+=p.amount||0;});
-    State.expenses.forEach(x=>{const m=x.date.slice(0,7);months[m]=months[m]||{rev:0,exp:0,cnt:0};months[m].exp+=x.amount||0;});
-    State.events.forEach(e=>{const m=e.date.slice(0,7);months[m]=months[m]||{rev:0,exp:0,cnt:0};months[m].cnt++;});
-    const list=Object.keys(months).sort();
-    const a=f.a||list[list.length-2]||list[0];const b=f.b||list[list.length-1]||list[0];
-    const A=months[a]||{rev:0,exp:0,cnt:0};const B=months[b]||{rev:0,exp:0,cnt:0};
-    const winner=(A.rev-A.exp)>(B.rev-B.exp)?'A':'B';
-    return `<div class="section-head"><h2>Versus Mode 🥊</h2><div class="actions"><span class="chip active">Months</span><span class="chip" onclick="State.filters.versus={mode:'staff',a:'',b:''};render()">Staff</span><span class="chip" onclick="State.filters.versus={mode:'venues',a:'',b:''};render()">Venues</span></div></div>
-      <p class="text-sm text-muted">Compare two months side-by-side and see which one wins on revenue, profit & event count.</p>
-      <div class="filter-bar"><label>Month A</label><select onchange="State.filters.versus.a=this.value;render()">${list.map(m=>`<option value="${m}" ${m===a?'selected':''}>${m}</option>`).join('')}</select><label>vs Month B</label><select onchange="State.filters.versus.b=this.value;render()">${list.map(m=>`<option value="${m}" ${m===b?'selected':''}>${m}</option>`).join('')}</select></div>
-      <div class="vs-board">
-        <div class="vs-side ${winner==='A'?'winner':''}"><div class="vs-title">${a}</div><div class="vs-score">${fmt(A.rev-A.exp)}</div><div class="text-sm text-muted">${A.cnt} events • Rev ${fmt(A.rev)} • Exp ${fmt(A.exp)}</div></div>
-        <div class="vs-vs">VS</div>
-        <div class="vs-side ${winner==='B'?'winner':''}"><div class="vs-title">${b}</div><div class="vs-score">${fmt(B.rev-B.exp)}</div><div class="text-sm text-muted">${B.cnt} events • Rev ${fmt(B.rev)} • Exp ${fmt(B.exp)}</div></div>
-      </div>
-      <div class="card mt-3"><h3>Head-to-head Charts</h3><div class="chart-wrap" style="height:260px"><canvas id="cVs"></canvas></div></div>`;
-  }
-  if(f.mode==='staff'){
-    const stats={};State.staff.forEach(s=>{stats[s.id]={name:s.name,events:0,onTime:0,delays:0};});
-    State.events.forEach(e=>{(e.staffIds||[]).forEach(sid=>{if(stats[sid])stats[sid].events++;});});
-    State.timeline.forEach(t=>{if(stats[t.staffId]){if(t.status==='Done')stats[t.staffId].onTime++;else if(t.status==='Delayed')stats[t.staffId].delays++;}});
-    const list=Object.values(stats).filter(s=>s.events>0).sort((a,b)=>b.events-a.events);
-    const a=list[0];const b=list[1];
-    if(!a||!b)return '<div class="empty-state"><svg data-lucide="user-cog"></svg><h3>Need at least 2 staff with events</h3></div>';
-    const winner=(a.events*1+a.onTime*2-a.delays)>(b.events*1+b.onTime*2-b.delays)?'A':'B';
-    return `<div class="section-head"><h2>Versus Mode 🥊</h2><div class="actions"><span class="chip" onclick="State.filters.versus={mode:'months',a:'',b:''};render()">Months</span><span class="chip active">Staff</span><span class="chip" onclick="State.filters.versus={mode:'venues',a:'',b:''};render()">Venues</span></div></div>
-      <p class="text-sm text-muted">Top 2 staff battle. Score = events + 2×on-time − delays.</p>
-      <div class="vs-board">
-        <div class="vs-side ${winner==='A'?'winner':''}"><div class="vs-title">${esc(a.name)}</div><div class="vs-score">${a.events*1+a.onTime*2-a.delays} pts</div><div class="text-sm text-muted">${a.events} events • ${a.onTime} on-time • ${a.delays} delays</div></div>
-        <div class="vs-vs">VS</div>
-        <div class="vs-side ${winner==='B'?'winner':''}"><div class="vs-title">${esc(b.name)}</div><div class="vs-score">${b.events*1+b.onTime*2-b.delays} pts</div><div class="text-sm text-muted">${b.events} events • ${b.onTime} on-time • ${b.delays} delays</div></div>
-      </div>`;
-  }
-  if(f.mode==='venues'){
-    const stats={};State.events.forEach(e=>{const v=e.venue||'Unknown';stats[v]=stats[v]||{name:v,cnt:0,rev:0};stats[v].cnt++;stats[v].rev+=e.total||0;});
-    const list=Object.values(stats).sort((a,b)=>b.rev-a.rev);
-    const a=list[0];const b=list[1];
-    if(!a||!b)return '<div class="empty-state"><svg data-lucide="map-pin"></svg><h3>Need 2+ venues</h3></div>';
-    const winner=a.rev>b.rev?'A':'B';
-    return `<div class="section-head"><h2>Versus Mode 🥊</h2><div class="actions"><span class="chip" onclick="State.filters.versus={mode:'months',a:'',b:''};render()">Months</span><span class="chip" onclick="State.filters.versus={mode:'staff',a:'',b:''};render()">Staff</span><span class="chip active">Venues</span></div></div>
-      <p class="text-sm text-muted">Top venues face-off — by revenue.</p>
-      <div class="vs-board">
-        <div class="vs-side ${winner==='A'?'winner':''}"><div class="vs-title">${esc(a.name)}</div><div class="vs-score">${fmt(a.rev)}</div><div class="text-sm text-muted">${a.cnt} events</div></div>
-        <div class="vs-vs">VS</div>
-        <div class="vs-side ${winner==='B'?'winner':''}"><div class="vs-title">${esc(b.name)}</div><div class="vs-score">${fmt(b.rev)}</div><div class="text-sm text-muted">${b.cnt} events</div></div>
-      </div>`;
-  }
+  const oldWays=[
+    {ic:'message-square-x',t:'WhatsApp booking lost in 200 chats',d:'Client booking buried under daily messages'},
+    {ic:'image-off',t:'Advance screenshot missing',d:'Payment proof scrolled past, no record'},
+    {ic:'package-x',t:'Material forgotten on event day',d:'Balloon stand or extension cable left behind'},
+    {ic:'user-x',t:'Staff confusion at venue',d:'Two events same day, no one knows who goes where'},
+    {ic:'map-pin-off',t:'Venue address buried in chat',d:'Driver calling at 3 PM asking direction'},
+    {ic:'wallet-cards',t:'Balance payment forgotten',d:'₹7,000 unpaid 2 weeks after event done'},
+    {ic:'palette',t:'Design reference not approved',d:'Client argues colour was wrong after setup'},
+    {ic:'alarm-clock-off',t:'Late setup complaint',d:'Reached venue 45 min late, client angry'},
+    {ic:'truck',t:'Vendor payment confusion',d:'Did we pay flower vendor or not?'},
+    {ic:'book',t:'Diary lost or torn',d:'Whole month bookings gone if notebook misplaced'},
+  ];
+  const newWays=[
+    {ic:'layout-dashboard',t:'Event Command Centre',d:'Every event visible in one futuristic dashboard'},
+    {ic:'calendar-heart',t:'Booking Pipeline',d:'Inquiry → Quote → Booked → Setup → Done — never miss a stage'},
+    {ic:'package-check',t:'Material Mission Board',d:'Pack, load, install, return — every item tracked per event'},
+    {ic:'wallet',t:'Payment Tracker',d:'Advance, balance, vendor due, staff payment — auto-reminded'},
+    {ic:'user-cog',t:'Staff Assignment Board',d:'Today crew + reporting time + WhatsApp ping in 1 tap'},
+    {ic:'truck',t:'Vendor Due Tracking',d:'Outstanding payments per vendor, never forgotten'},
+    {ic:'image',t:'Design Approval Board',d:'Client sees + approves theme via WhatsApp before setup'},
+    {ic:'message-circle',t:'Auto WhatsApp Reminders',d:'12 ready templates: booking, balance, design, thank-you'},
+    {ic:'bot',t:'Decor AI Suggestions',d:'"Material not packed for tomorrow setup" — alerts in real time'},
+    {ic:'shield-check',t:'Risk Score on every event',d:'Red / Amber / Green warning before disaster strikes'},
+  ];
+  /* Pick a couple of live numbers to show savings */
+  const monthRev=State.payments.filter(p=>p.date.startsWith(ymStr())&&!['Refund','Vendor Payment','Staff Payment'].includes(p.type)).reduce((s,p)=>s+(p.amount||0),0);
+  const balPending=State.events.filter(e=>(e.total||0)-(e.advancePaid||0)-(e.balancePaid||0)>0&&e.status!=='Cancelled').reduce((s,e)=>s+(e.total-e.advancePaid-e.balancePaid),0);
+  const matBad=State.events.filter(e=>{const c=State.checklists.filter(x=>x.eventId===e.id);return c.length>0&&c.some(x=>(x.packed||0)<(x.required||0))&&!['Cancelled','Completed','Dismantled','Event Done'].includes(e.status)}).length;
+  return `
+  <section class="vs-hero">
+    <span class="badge dot"><svg data-lucide="sparkles" style="width:12px;height:12px"></svg> Sales Demo Screen</span>
+    <h2 class="gradient-text" style="margin-top:10px">Old Diary vs DecorOS</h2>
+    <p>Show this screen to any decorator who still books events on a notebook or WhatsApp. The difference speaks for itself.</p>
+  </section>
+  <div class="kpi-grid mb-3">
+    <div class="kpi-card"><div class="kpi-icon"><svg data-lucide="trending-up"></svg></div><div class="kpi-value">${fmt(monthRev)}</div><div class="kpi-label">This Month Revenue</div><div class="kpi-hint">Tracked automatically</div></div>
+    <div class="kpi-card"><div class="kpi-icon"><svg data-lucide="alert-circle"></svg></div><div class="kpi-value" style="color:var(--warning)">${fmt(balPending)}</div><div class="kpi-label">Balance Pending</div><div class="kpi-hint">Diary would forget this</div></div>
+    <div class="kpi-card"><div class="kpi-icon"><svg data-lucide="package-x"></svg></div><div class="kpi-value">${matBad}</div><div class="kpi-label">Material Risks Caught</div><div class="kpi-hint">Before event day</div></div>
+    <div class="kpi-card"><div class="kpi-icon"><svg data-lucide="zap"></svg></div><div class="kpi-value">10x</div><div class="kpi-label">Faster than diary</div><div class="kpi-hint">Tap. Done.</div></div>
+  </div>
+  <div class="versus-grid">
+    <div class="versus-col old">
+      <h3><svg data-lucide="book"></svg> Old Diary / WhatsApp Way</h3>
+      <ul>${oldWays.map(o=>`<li><div><b>${esc(o.t)}</b><div class="text-sm text-muted">${esc(o.d)}</div></div></li>`).join('')}</ul>
+    </div>
+    <div class="versus-col new">
+      <h3><svg data-lucide="sparkles"></svg> DecorOS Command Centre</h3>
+      <ul>${newWays.map(n=>`<li><div><b>${esc(n.t)}</b><div class="text-sm text-muted">${esc(n.d)}</div></div></li>`).join('')}</ul>
+    </div>
+  </div>
+  <div class="card mt-3" style="text-align:center;padding:24px">
+    <h3 class="gradient-text" style="font-size:22px">Stop running events from a notebook.</h3>
+    <p class="text-muted text-sm mt-2">DecorOS is your futuristic event control room — bookings, packages, materials, staff, payments, design approvals, and WhatsApp reminders, all in one place. Works offline. Saves on your own device.</p>
+    <div class="flex gap-2 mt-3" style="justify-content:center;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="setNav('dashboard')"><svg data-lucide="layout-dashboard"></svg>Open Command Centre</button>
+      <button class="btn" onclick="setNav('events')"><svg data-lucide="calendar-heart"></svg>See Event Pipeline</button>
+      <button class="btn" onclick="setNav('assistant')"><svg data-lucide="bot"></svg>Try Decor AI</button>
+      <button class="btn" onclick="window.print()"><svg data-lucide="printer"></svg>Print this Pitch</button>
+    </div>
+  </div>`;
 };
-Renderers.versus_after=function(){
-  const f=State.filters.versus||{mode:'months'};
-  if(f.mode!=='months')return;
-  const months={};State.payments.forEach(p=>{const m=p.date.slice(0,7);months[m]=months[m]||{rev:0,exp:0,cnt:0};if(!['Refund','Vendor Payment','Staff Payment'].includes(p.type))months[m].rev+=p.amount||0;});
-  State.expenses.forEach(x=>{const m=x.date.slice(0,7);months[m]=months[m]||{rev:0,exp:0,cnt:0};months[m].exp+=x.amount||0;});
-  State.events.forEach(e=>{const m=e.date.slice(0,7);months[m]=months[m]||{rev:0,exp:0,cnt:0};months[m].cnt++;});
-  const list=Object.keys(months).sort();
-  const a=f.a||list[list.length-2]||list[0];const b=f.b||list[list.length-1]||list[0];
-  const A=months[a]||{rev:0,exp:0,cnt:0};const B=months[b]||{rev:0,exp:0,cnt:0};
-  drawChart('cVs','bar',{labels:['Revenue','Expense','Profit','Events'],datasets:[{label:a,data:[A.rev,A.exp,A.rev-A.exp,A.cnt*1000],backgroundColor:'#a78bfa'},{label:b,data:[B.rev,B.exp,B.rev-B.exp,B.cnt*1000],backgroundColor:'#22d3ee'}]});
-};
+Renderers.versus_after=function(){};
 
 /* ============ SETTINGS ============ */
 Renderers.settings=function(){
   const s=State.settings;
+  const themes=[
+    ['midnight','Midnight Stage','#0f0f2a'],
+    ['golden','Golden Wedding','#2a1d0c'],
+    ['balloon','Balloon Pop','#ffe4f1'],
+    ['floral','Floral Pearl','#fce7f3'],
+    ['corporate','Corporate Blue','#0f1f3a'],
+    ['mehendi','Mehendi Green','#1a2e10'],
+    ['reading','Reading Mode','#ede0c2'],
+  ];
+  const accents=['#a78bfa','#ec4899','#22d3ee','#34d399','#fcd34d','#60a5fa','#fb7185','#84cc16','#f59e0b','#fda4af'];
+  const symbols=[['balloon','🎈'],['stage','🎭'],['flower','🌸'],['crown','👑'],['star','⭐'],['tent','⛺'],['light','💡'],['confetti','🎊']];
+  const currencies=[['INR','₹'],['USD','$'],['EUR','€'],['GBP','£'],['AED','د.إ']];
+  const usage=storageUsage();
   return `<div class="section-head"><h2>Settings</h2></div>
-    <div class="card mb-3"><h3>Business Info</h3>
-      <div class="form-row row-2"><div><label>Business Name</label><input id="setName" value="${esc(s.business.name)}"></div><div><label>Phone</label><input id="setPhone" value="${esc(s.business.phone)}"></div></div>
-      <div class="form-row row-2"><div><label>City / Area</label><input id="setCity" value="${esc(s.business.city)}"></div><div><label>Currency</label><input id="setCurr" value="${esc(s.currency)}"></div></div>
-      <div class="form-row"><label>UPI ID (auto-fills payment links)</label><input id="setUpi" value="${esc(s.business.upi)}"></div>
-      <button class="btn btn-primary" onclick="saveBusinessSettings()"><svg data-lucide="save"></svg>Save Business</button>
-    </div>
-    <div class="card mb-3"><h3>Appearance</h3>
-      <div class="flex gap-2 mb-2" style="flex-wrap:wrap"><label class="text-sm">Theme:</label>
-        <span class="chip ${s.theme==='dark'?'active':''}" onclick="setTheme('dark')">🌙 Dark</span>
-        <span class="chip ${s.theme==='light'?'active':''}" onclick="setTheme('light')">☀️ Light</span>
-        <span class="chip ${s.theme==='neon'?'active':''}" onclick="setTheme('neon')">⚡ Neon</span>
-        <span class="chip ${s.theme==='royal'?'active':''}" onclick="setTheme('royal')">👑 Royal</span>
+    <div class="settings-grid">
+      <div class="card"><h4><svg data-lucide="store"></svg>Business Profile</h4>
+        <div class="form-row row-2"><div><label>Business Name</label><input id="set-bname" value="${esc(s.business.name||'')}"></div><div><label>Owner Name</label><input id="set-bowner" value="${esc(s.business.owner||'')}"></div></div>
+        <div class="form-row row-2"><div><label>Phone</label><input id="set-bphone" value="${esc(s.business.phone||'')}"></div><div><label>Email</label><input id="set-bemail" value="${esc(s.business.email||'')}"></div></div>
+        <div class="form-row"><label>Address</label><input id="set-baddress" value="${esc(s.business.address||'')}"></div>
+        <div class="form-row row-2"><div><label>GSTIN (optional)</label><input id="set-bgstin" value="${esc(s.business.gstin||'')}"></div><div><label>Logo Upload</label><input type="file" id="set-blogo" accept="image/*" onchange="uploadLogo(event)"></div></div>
+        ${s.business.logo?`<div class="flex" style="align-items:center;gap:10px;margin-bottom:10px"><img src="${s.business.logo}" style="width:50px;height:50px;border-radius:12px;object-fit:cover" alt="logo"><button class="btn btn-sm btn-danger" onclick="State.settings.business.logo='';save('settings');render()">Remove logo</button></div>`:''}
+        <label class="text-sm" style="margin-top:6px">Premade Symbols</label>
+        <div class="symbol-grid">${symbols.map(([k,e])=>`<div class="symbol-pick ${s.business.symbol===k?'active':''}" onclick="State.settings.business.symbol='${k}';save('settings');toast('Symbol: ${k}','info');render()" title="${k}">${e}</div>`).join('')}</div>
+        <button class="btn btn-primary mt-3" onclick="saveBusiness()"><svg data-lucide="save"></svg>Save Profile</button>
       </div>
-      <div class="flex gap-2 mb-2" style="flex-wrap:wrap"><label class="text-sm">Density:</label>
-        <span class="chip ${s.density==='comfortable'?'active':''}" onclick="setDensity('comfortable')">Comfortable</span>
-        <span class="chip ${s.density==='compact'?'active':''}" onclick="setDensity('compact')">Compact</span>
+
+      <div class="card"><h4><svg data-lucide="palette"></svg>Appearance</h4>
+        <label class="text-sm">Theme</label>
+        <div class="theme-swatches">${themes.map(t=>`<div class="theme-sw ${s.theme===t[0]?'active':''}" data-name="${t[1]}" style="background:${t[2]}" onclick="setTheme('${t[0]}')"></div>`).join('')}</div>
+        <label class="text-sm" style="margin-top:8px">Accent Colour</label>
+        <div class="color-row">${accents.map(c=>`<div class="color-dot ${s.accent===c?'active':''}" style="background:${c}" onclick="setAccent('${c}')"></div>`).join('')}<input type="color" value="${s.accent}" oninput="setAccent(this.value)" style="width:50px;height:34px;padding:0;border:none;border-radius:8px;cursor:pointer"></div>
+        <div class="form-row mt-3"><label>Font Size: <span id="fsLabel">${s.fontSize}px</span></label><input type="range" min="13" max="20" step="1" value="${s.fontSize}" oninput="$('#fsLabel').textContent=this.value+'px';State.settings.fontSize=+this.value;save('settings');applyTheme()"></div>
+        <div class="form-row"><label>Animation Level</label><select onchange="State.settings.motion=this.value;save('settings');applyTheme();toast('Motion: '+this.value,'info')"><option value="full" ${s.motion==='full'?'selected':''}>Full</option><option value="light" ${s.motion==='light'?'selected':''}>Light</option><option value="off" ${s.motion==='off'?'selected':''}>Off</option></select></div>
+        <label class="flex" style="align-items:center;gap:8px"><input type="checkbox" ${s.compact?'checked':''} onchange="State.settings.compact=this.checked;save('settings');applyTheme()"> Compact spacing</label>
       </div>
-      <label class="text-sm flex" style="align-items:center;gap:6px"><input type="checkbox" ${s.sound?'checked':''} onchange="State.settings.sound=this.checked;save('settings');toast('Sound: '+(this.checked?'ON':'OFF'),'info')">Sound effects</label>
-      <label class="text-sm flex" style="align-items:center;gap:6px"><input type="checkbox" ${s.confetti?'checked':''} onchange="State.settings.confetti=this.checked;save('settings');toast('Confetti: '+(this.checked?'ON':'OFF'),'info')">Confetti celebrations</label>
-    </div>
-    <div class="card mb-3"><h3>Risk Thresholds</h3>
-      <div class="form-row row-2"><div><label>Red zone — days before event</label><input type="number" id="setRed" value="${s.thresholds.red}"></div><div><label>Amber zone — days before event</label><input type="number" id="setAmber" value="${s.thresholds.amber}"></div></div>
-      <button class="btn btn-primary" onclick="saveThresholds()"><svg data-lucide="save"></svg>Save Thresholds</button>
-    </div>
-    <div class="card mb-3"><h3>Data</h3>
-      <div class="flex gap-2" style="flex-wrap:wrap">
-        <button class="btn" onclick="exportAll()"><svg data-lucide="download"></svg>Export ALL (JSON backup)</button>
-        <button class="btn" onclick="$('#importFile').click()"><svg data-lucide="upload"></svg>Import Backup</button>
-        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importAll(event)">
-        <button class="btn" onclick="loadDemoConfirm()"><svg data-lucide="sparkles"></svg>Load Demo Data</button>
-        <button class="btn btn-danger" onclick="resetAllConfirm()"><svg data-lucide="trash-2"></svg>Reset All Data</button>
+
+      <div class="card"><h4><svg data-lucide="volume-2"></svg>Sound</h4>
+        <label class="flex" style="align-items:center;gap:9px;margin-bottom:10px"><span class="switch"><input type="checkbox" ${s.sound?'checked':''} onchange="State.settings.sound=this.checked;save('settings');applyTheme();toast(this.checked?'Sound on':'Sound off','info');this.checked&&Snd.success()"><span class="slider"></span></span> Sound effects</label>
+        <div class="form-row"><label>Volume: <span id="volLabel">${Math.round(s.volume*100)}%</span></label><input type="range" min="0" max="100" step="5" value="${Math.round(s.volume*100)}" oninput="$('#volLabel').textContent=this.value+'%';State.settings.volume=+this.value/100;save('settings')"></div>
+        <label class="text-sm">Test Sounds</label>
+        <div class="flex gap-2 mt-2" style="flex-wrap:wrap">
+          <button class="btn btn-sm" onclick="Snd.save()">Save</button>
+          <button class="btn btn-sm" onclick="Snd.success()">Success</button>
+          <button class="btn btn-sm" onclick="Snd.error()">Error</button>
+          <button class="btn btn-sm" onclick="Snd.alert()">Alert</button>
+          <button class="btn btn-sm" onclick="Snd.message()">Message</button>
+          <button class="btn btn-sm" onclick="Snd.event()">Event Pop</button>
+          <button class="btn btn-sm" onclick="Snd.payment()">Payment</button>
+          <button class="btn btn-sm" onclick="Snd.pack()">Material Packed</button>
+          <button class="btn btn-sm" onclick="Snd.ai()">AI Reply</button>
+        </div>
       </div>
-      <p class="text-sm text-muted mt-2">All data is stored locally in your browser (LocalStorage). Backup regularly!</p>
-    </div>
-    <div class="card mb-3"><h3>About DecorOS</h3>
-      <p class="text-sm text-muted">A futuristic offline-first event decoration command centre.<br>Built for ambitious decorators. Version 1.0 • ${State.events.length} events • ${State.clients.length} clients tracked.</p>
+
+      <div class="card"><h4><svg data-lucide="banknote"></svg>Currency &amp; Mode</h4>
+        <div class="form-row"><label>Currency</label><select onchange="setCurrency(this.value)">${currencies.map(c=>`<option value="${c[0]}" ${s.currency.code===c[0]?'selected':''}>${c[0]} (${c[1]})</option>`).join('')}</select></div>
+        <div class="form-row"><label>App Mode</label><select onchange="State.settings.mode=this.value;save('settings');applyTheme();toast('Mode: '+this.value,'info');render()"><option value="owner" ${s.mode==='owner'?'selected':''}>Owner</option><option value="setup" ${s.mode==='setup'?'selected':''}>Setup Team</option><option value="designer" ${s.mode==='designer'?'selected':''}>Designer</option><option value="payment" ${s.mode==='payment'?'selected':''}>Payment</option></select></div>
+      </div>
+
+      <div class="card"><h4><svg data-lucide="hard-drive"></svg>Data &amp; Backup</h4>
+        <p class="text-sm text-muted">Local storage usage: <b>${usage}</b></p>
+        <div class="flex gap-2 mt-2" style="flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="exportAll()"><svg data-lucide="download"></svg>Export JSON Backup</button>
+          <button class="btn" onclick="$('#importFile').click()"><svg data-lucide="upload"></svg>Import JSON</button>
+          <input type="file" id="importFile" accept=".json" style="display:none" onchange="importAll(event)">
+          <button class="btn" onclick="exportFullExcel()"><svg data-lucide="file-spreadsheet"></svg>Export Excel</button>
+          <button class="btn" onclick="exportFullPDF()"><svg data-lucide="file-text"></svg>Export PDF</button>
+        </div>
+        <div class="flex gap-2 mt-3" style="flex-wrap:wrap">
+          <button class="btn" onclick="loadDemoConfirm()"><svg data-lucide="sparkles"></svg>Reset Demo Data</button>
+          <button class="btn btn-danger" onclick="resetAllConfirm()"><svg data-lucide="trash-2"></svg>Clear All Data</button>
+        </div>
+        <p class="text-sm text-muted mt-2">All data is stored locally in your browser via localStorage. Backup regularly!</p>
+      </div>
+
+      <div class="card"><h4><svg data-lucide="printer"></svg>Print &amp; Document</h4>
+        <div class="form-row"><label>Quotation / Receipt Header</label><input id="set-phead" value="${esc(s.print.header||'')}"></div>
+        <div class="form-row"><label>Footer Message</label><input id="set-pfoot" value="${esc(s.print.footer||'')}"></div>
+        <div class="form-row"><label>Terms &amp; Conditions</label><textarea id="set-pterms" rows="3">${esc(s.print.terms||'')}</textarea></div>
+        <button class="btn btn-primary" onclick="savePrint()"><svg data-lucide="save"></svg>Save Print Settings</button>
+      </div>
+
+      <div class="card"><h4><svg data-lucide="info"></svg>About DecorOS</h4>
+        <p class="text-sm text-muted">Futuristic event decoration command centre.<br>Version 1.0 • Offline-first • <b>${State.events.length}</b> events • <b>${State.clients.length}</b> clients • <b>${State.payments.length}</b> payments tracked.</p>
+        <p class="text-sm text-muted mt-2">Activity log entries: ${State.activity.length}</p>
+        <button class="btn btn-sm mt-2" onclick="showActivityLog()"><svg data-lucide="history"></svg>View Activity Log</button>
+      </div>
     </div>`;
 };
-function saveBusinessSettings(){
-  State.settings.business.name=$('#setName').value;
-  State.settings.business.phone=$('#setPhone').value;
-  State.settings.business.city=$('#setCity').value;
-  State.settings.business.upi=$('#setUpi').value;
-  State.settings.currency=$('#setCurr').value;
-  save('settings');render();toast('Business info saved ✓');
+Renderers.settings_after=function(){};
+
+function saveBusiness(){
+  State.settings.business.name=$('#set-bname').value;
+  State.settings.business.owner=$('#set-bowner').value;
+  State.settings.business.phone=$('#set-bphone').value;
+  State.settings.business.email=$('#set-bemail').value;
+  State.settings.business.address=$('#set-baddress').value;
+  State.settings.business.gstin=$('#set-bgstin').value;
+  save('settings');toast('Business profile saved ✓');
 }
-function setTheme(t){State.settings.theme=t;save('settings');document.documentElement.setAttribute('data-theme',t);render();toast(`Theme: ${t}`,'info');}
-function setDensity(d){State.settings.density=d;save('settings');document.documentElement.setAttribute('data-density',d);render();toast(`Density: ${d}`,'info');}
-function saveThresholds(){State.settings.thresholds.red=+$('#setRed').value||3;State.settings.thresholds.amber=+$('#setAmber').value||10;save('settings');render();toast('Thresholds saved ✓');}
+function savePrint(){
+  State.settings.print.header=$('#set-phead').value;
+  State.settings.print.footer=$('#set-pfoot').value;
+  State.settings.print.terms=$('#set-pterms').value;
+  save('settings');toast('Print settings saved ✓');
+}
+function uploadLogo(ev){
+  const f=ev.target.files&&ev.target.files[0];if(!f)return;
+  if(f.size>500000)return toast('Logo too large (>500 KB)','error');
+  const r=new FileReader();r.onload=()=>{State.settings.business.logo=r.result;save('settings');toast('Logo uploaded ✓');render();};r.readAsDataURL(f);
+}
+function setTheme(t){State.settings.theme=t;save('settings');applyTheme();toast('Theme: '+t,'info');render();}
+function setAccent(c){State.settings.accent=c;save('settings');applyTheme();render();}
+function setCurrency(code){
+  const map={INR:'₹',USD:'$',EUR:'€',GBP:'£',AED:'د.إ'};
+  State.settings.currency={code,symbol:map[code]||code};
+  save('settings');toast('Currency: '+code,'info');render();
+}
+function showActivityLog(){
+  const items=State.activity.slice(0,80);
+  openSheet(`<div class="sheet-handle"></div>
+    <div class="sheet-head"><h3>Activity Log (${State.activity.length})</h3><button class="icon-btn" onclick="closeSheet()"><svg data-lucide="x"></svg></button></div>
+    ${items.length?items.map(a=>`<div class="card mb-2" style="padding:10px"><b class="text-sm">${esc(a.action)}</b>${a.ref?`<div class="text-sm text-muted">${esc(a.ref)}</div>`:''}<small class="text-muted">${new Date(a.at).toLocaleString('en-IN')}</small></div>`).join(''):'<p class="text-muted text-sm">No activity yet.</p>'}
+    <button class="btn btn-danger w-full mt-2" onclick="State.activity=[];save('activity');closeSheet();toast('Activity cleared','info')">Clear log</button>`);
+}
 function exportAll(){
-  const blob={version:1,exportedAt:new Date().toISOString(),data:State};
-  const json=JSON.stringify(blob,null,2);const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+  const blob={version:1,app:'DecorOS',exportedAt:new Date().toISOString(),data:{}};
+  KEYS.forEach(k=>blob.data[k]=State[k]);
+  const json=JSON.stringify(blob,null,2);
+  const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download=`decoros-backup-${today()}.json`;a.click();
-  toast('Backup downloaded ✓');
+  URL.revokeObjectURL(url);
+  toast('Backup downloaded ✓');logAction('Backup exported');
 }
 function importAll(ev){
-  const f=ev.target.files[0];if(!f)return;
+  const f=ev.target.files&&ev.target.files[0];if(!f)return;
   const r=new FileReader();r.onload=()=>{
-    try{const obj=JSON.parse(r.result);if(!obj.data)throw new Error('Invalid backup');
-      if(!confirm('This will REPLACE all current data. Continue?'))return;
-      Object.keys(obj.data).forEach(k=>{State[k]=obj.data[k];});
-      Object.keys(State).forEach(k=>save(k));
-      render();toast('Backup restored ✓');
-    }catch(e){toast('Invalid backup file: '+e.message,'danger');}
+    try{
+      const obj=JSON.parse(r.result);
+      const data=obj.data||obj;
+      const replace=confirm('Click OK to REPLACE current data with backup. Click Cancel to MERGE (keep existing + add new).');
+      KEYS.forEach(k=>{
+        if(data[k]==null)return;
+        if(replace||k==='settings')State[k]=data[k];
+        else if(Array.isArray(data[k])){
+          const existing=new Set((State[k]||[]).map(x=>x&&x.id));
+          State[k]=(State[k]||[]).concat(data[k].filter(x=>!x||!existing.has(x.id)));
+        }
+      });
+      KEYS.forEach(k=>save(k));
+      render();toast(replace?'Backup restored (replaced) ✓':'Backup merged ✓');logAction('Backup imported');
+    }catch(e){toast('Invalid backup: '+e.message,'error');}
   };r.readAsText(f);
 }
 function loadDemoConfirm(){if(confirm('Replace current data with demo data?')){generateDemoData();render();toast('Demo data loaded ✓');confettiBurst();}}
-function resetAllConfirm(){if(confirm('Delete ALL data permanently? This cannot be undone.')){if(confirm('Are you absolutely sure?')){Object.keys(State).forEach(k=>{if(Array.isArray(State[k]))State[k]=[];});State.activity=[];save('events');save('clients');save('packages');save('staff');save('vendors');save('materials');save('payments');save('expenses');save('checklists');save('timeline');save('messages');save('designs');save('activity');render();toast('All data wiped','danger');}}}
+function resetAllConfirm(){
+  if(!confirm('Delete ALL data permanently? This cannot be undone.'))return;
+  if(!confirm('Are you absolutely sure? Final warning.'))return;
+  ['clients','events','packages','materials','checklists','timeline','staff','vendors','payments','expenses','designs','messages','activity'].forEach(k=>{State[k]=[];save(k);});
+  render();toast('All data wiped','error');
+}
+
+/* Excel + PDF full exports */
+function exportFullExcel(){
+  if(!window.XLSX)return toast('Excel library not ready','error');
+  const wb=XLSX.utils.book_new();
+  const sheets={Clients:State.clients,Events:State.events,Packages:State.packages,Materials:State.materials,Checklists:State.checklists,Timeline:State.timeline,Staff:State.staff,Vendors:State.vendors,Payments:State.payments,Expenses:State.expenses,Designs:State.designs,Messages:State.messages};
+  Object.entries(sheets).forEach(([n,arr])=>{
+    if(!arr||!arr.length)return;
+    const flat=arr.map(r=>{const o={};Object.keys(r).forEach(k=>{o[k]=Array.isArray(r[k])?r[k].join('; '):r[k];});return o;});
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(flat),n.slice(0,30));
+  });
+  XLSX.writeFile(wb,`decoros-${today()}.xlsx`);
+  toast('Excel downloaded ✓');logAction('Excel exported');
+}
+function exportFullPDF(){
+  if(!window.jspdf)return toast('PDF library not ready','error');
+  const {jsPDF}=window.jspdf;const doc=new jsPDF();
+  doc.setFontSize(18);doc.setTextColor(124,58,237);doc.text(State.settings.business.name||'DecorOS Report',14,18);
+  doc.setFontSize(10);doc.setTextColor(100);doc.text(`Generated ${new Date().toLocaleString('en-IN')}`,14,25);
+  let y=34;
+  const sections=[
+    ['Events',State.events.map(e=>[e.id.slice(-5),clientName(e.clientId),e.eventType,dt(e.date),fmt(e.total),e.status])],
+    ['Clients',State.clients.map(c=>[c.id.slice(-5),c.name,c.phone,c.area,c.type])],
+    ['Pending Payments',State.events.filter(e=>(e.total||0)-(e.advancePaid||0)-(e.balancePaid||0)>0&&e.status!=='Cancelled').map(e=>[clientName(e.clientId),e.eventType,dt(e.date),fmt((e.total||0)-(e.advancePaid||0)-(e.balancePaid||0))])],
+  ];
+  const heads=[['ID','Client','Type','Date','Total','Status'],['ID','Name','Phone','Area','Type'],['Client','Type','Date','Balance']];
+  sections.forEach(([title,rows],i)=>{
+    if(y>250){doc.addPage();y=20;}
+    doc.setFontSize(13);doc.setTextColor(124,58,237);doc.text(title,14,y);y+=4;
+    if(rows.length&&doc.autoTable){
+      doc.autoTable({startY:y,head:[heads[i]],body:rows.slice(0,30),theme:'grid',headStyles:{fillColor:[124,58,237]},styles:{fontSize:8}});
+      y=doc.lastAutoTable.finalY+10;
+    }else{doc.setFontSize(10);doc.setTextColor(120);doc.text('No data',14,y+6);y+=14;}
+  });
+  doc.save(`decoros-report-${today()}.pdf`);
+  toast('PDF downloaded ✓');logAction('PDF exported');
+}
 
 /* ============ EXPORT (CSV) ============ */
 function exportSheet(name,arr){
@@ -2230,6 +2385,93 @@ const AI={
   open:false,history:[],
   greetings:["Hey there! I'm Decor AI ✨ How can I help today?","Ready when you are! Ask about events, payments, materials, or anything.","Let's get this event empire running 🚀 What do you need?"]
 };
+
+/* ============ ASSISTANT MODULE — Decor AI Control ============ */
+Renderers.assistant=function(){
+  const chips=[
+    ['Today focus','what should I focus on today'],
+    ['High risk events','high risk events'],
+    ['Pending payments','pending payments'],
+    ['Material not packed','material not packed'],
+    ['Staff free today','staff free today'],
+    ['Vendor dues','vendor dues'],
+    ['Revenue this month','revenue this month'],
+    ['Tomorrow events','tomorrow events'],
+    ['This week events','this week events'],
+    ['Top clients','who owes me'],
+    ['Most popular package','popular package'],
+    ['Daily priority','suggest priorities'],
+    ['Bulk WhatsApp reminders','generate WhatsApp reminders for all pending payments'],
+  ];
+  const history=State.chat||[];
+  const initial=history.length?'':`<div class="chat-bubble bot"><b>👋 Welcome to Decor AI Control</b><br>I have real-time access to your <b>${State.events.length} events</b>, <b>${State.clients.length} clients</b>, payments, materials, staff, vendors, and designs. Ask me anything or tap a quick prompt below.<div class="chat-actions"><button onclick="aiNavAsk('what should I focus on today')">Today focus</button><button onclick="aiNavAsk('high risk events')">High risk</button><button onclick="aiNavAsk('pending payments')">Pending pay</button></div></div>`;
+  const messages=history.map(m=>`<div class="chat-bubble ${m.who==='user'?'user':'bot'}">${m.html||esc(m.text)}</div>`).join('');
+  return `<div class="section-head"><h2>Decor AI Control</h2><div class="actions">
+    <button class="btn btn-sm" onclick="exportChat()"><svg data-lucide="download"></svg>Export Chat</button>
+    <button class="btn btn-sm btn-danger" onclick="clearChat()"><svg data-lucide="trash-2"></svg>Clear</button>
+  </div></div>
+  <p class="text-sm text-muted">Ask anything about your events, payments, materials, staff, vendors, and risks. Works fully offline — no APIs.</p>
+  <div class="assistant-shell">
+    <div class="assistant-head">
+      <div class="av"><svg data-lucide="bot"></svg></div>
+      <div class="ah-info"><b>Decor AI</b><small>Offline rule-based • Live data</small></div>
+      <div style="margin-left:auto" class="flex gap-2">
+        <span class="badge dot success">Live</span>
+      </div>
+    </div>
+    <div class="chat-area" id="chatArea">${initial}${messages}</div>
+    <div class="chat-prompts">${chips.map(c=>`<span class="chip" onclick="aiNavAsk('${esc(c[1])}')">${esc(c[0])}</span>`).join('')}</div>
+    <div class="chat-input-bar">
+      <input id="chatInput" placeholder="Ask about events, balances, materials, staff..." onkeydown="if(event.key==='Enter'){aiNavAsk(this.value);this.value='';}">
+      <button onclick="aiNavVoice()" class="icon-btn" aria-label="Voice"><svg data-lucide="mic"></svg></button>
+      <button onclick="(()=>{const v=$('#chatInput').value;$('#chatInput').value='';aiNavAsk(v);})()" aria-label="Send"><svg data-lucide="send"></svg></button>
+    </div>
+  </div>`;
+};
+Renderers.assistant_after=function(){
+  const ca=$('#chatArea');if(ca)ca.scrollTop=ca.scrollHeight;
+  const inp=$('#chatInput');if(inp)setTimeout(()=>inp.focus(),100);
+};
+function aiNavAsk(q){
+  if(!q||!q.trim())return;
+  q=q.trim();
+  State.chat=State.chat||[];
+  State.chat.push({who:'user',text:q,at:Date.now()});
+  /* Render typing indicator */
+  const ca=$('#chatArea');
+  if(ca){
+    const u=document.createElement('div');u.className='chat-bubble user';u.textContent=q;ca.appendChild(u);
+    const td=document.createElement('div');td.className='typing-dots';td.innerHTML='<span></span><span></span><span></span>';ca.appendChild(td);
+    ca.scrollTop=ca.scrollHeight;
+    Snd.message&&Snd.message();
+    setTimeout(()=>{
+      td.remove();
+      const ans=aiAnswer(q);
+      const html=ans.text;
+      State.chat.push({who:'bot',html,at:Date.now()});
+      const b=document.createElement('div');b.className='chat-bubble bot';b.innerHTML=html;ca.appendChild(b);
+      ca.scrollTop=ca.scrollHeight;
+      if(window.lucide)lucide.createIcons({nodes:[b]});
+      Snd.ai&&Snd.ai();
+      if(ans.action)setTimeout(ans.action,400);
+      if(State.chat.length>120)State.chat=State.chat.slice(-100);
+    },380+Math.random()*250);
+  }
+}
+function aiNavVoice(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return toast('Voice not supported in this browser','info');
+  const r=new SR();r.lang='en-IN';r.start();toast('🎤 Listening...','info');
+  r.onresult=ev=>{const txt=ev.results[0][0].transcript;aiNavAsk(txt);};
+  r.onerror=()=>toast('Voice error. Try typing.','error');
+}
+function clearChat(){if(!confirm('Clear chat history?'))return;State.chat=[];render();toast('Chat cleared','info');}
+function exportChat(){
+  const lines=(State.chat||[]).map(m=>`[${new Date(m.at).toLocaleString('en-IN')}] ${m.who.toUpperCase()}: ${(m.html||m.text||'').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ')}`).join('\n');
+  const blob=new Blob([lines||'No chat history'],{type:'text/plain'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`decoros-chat-${today()}.txt`;a.click();
+  toast('Chat exported ✓');
+}
 function aiToggle(){
   AI.open=!AI.open;
   if(AI.open){aiOpenPanel();}else{const p=$('#aiPanel');if(p)p.remove();}
@@ -2287,25 +2529,42 @@ function aiVoice(){
 function aiAnswer(qRaw){
   const q=qRaw.toLowerCase();
   const has=(...keys)=>keys.some(k=>q.includes(k));
+  /* HIGH RISK EVENTS */
+  if(has('high risk','risky event','red event','urgent event','risk events'))return aiRiskEvents();
+  /* THIS WEEK */
+  if(has('this week','events this week','week event'))return aiThisWeek();
+  /* MATERIAL NOT PACKED */
+  if(has('material not packed','material pending','not packed','unpacked material'))return aiMaterialPending();
+  /* STAFF FREE / UNASSIGNED */
+  if(has('staff free','staff available','staff today','staff unassigned','who is free'))return aiStaffStatus();
+  /* VENDOR DUES */
+  if(has('vendor due','vendor pending','vendor pay','vendor payment','pay vendor'))return aiVendorDues();
+  /* POPULAR PACKAGE */
+  if(has('popular package','best package','top package','package popularity'))return aiPopularPackage();
+  /* AREA SEARCH */
+  if(has('events in '))return aiEventsByArea(q);
+  /* WEDDING / BIRTHDAY filtered */
+  if(has('wedding event','wedding this','wedding events'))return aiEventsByType('Wedding');
+  if(has('birthday event','birthday this','birthday events'))return aiEventsByType('Birthday');
   /* TODAY PLAN */
-  if(has('today','today plan','daily','plan'))
+  if(has('today','daily','focus today','plan today','today plan'))
     return aiTodayPlan();
   /* TOMORROW */
   if(has('tomorrow'))return aiTomorrow();
   /* NEXT EVENT */
   if(has('next event','upcoming event','next show','next gig'))return aiNextEvent();
   /* OVERDUE / PENDING */
-  if(has('overdue','pending pay','balance pending','dues','due','outstanding'))return aiOverdue();
+  if(has('overdue','pending pay','balance pending','dues','due','outstanding','pending payment'))return aiOverdue();
   /* WEEKLY REVENUE */
   if(has('week revenue','weekly revenue','this week revenue','7 days revenue','7d revenue','revenue this week'))return aiWeekRevenue();
   /* MONTH REVENUE */
-  if(has('month revenue','this month','revenue this month'))return aiMonthRevenue();
+  if(has('month revenue','this month','revenue this month','monthly revenue'))return aiMonthRevenue();
   /* LOW STOCK */
   if(has('low stock','running low','out of stock','material shortage'))return aiLowStock();
   /* BIRTHDAYS */
   if(has('birthday','anniversary','greeting'))return aiBirthdays();
   /* SUGGEST WHAT TO DO */
-  if(has('suggest','what to do','what next','priority','top priority','recommend','help me'))return aiSuggest();
+  if(has('suggest','what to do','what next','priority','priorities','top priority','recommend','help me','reduce risk'))return aiSuggest();
   /* STATS */
   if(has('stats','quick stats','overview','dashboard','summary','status'))return aiStats();
   /* COUNTS */
@@ -2316,37 +2575,130 @@ function aiAnswer(qRaw){
   /* SEARCH CLIENT */
   if(has('find client','search client','client named','show client'))return aiFindClient(q);
   /* OPEN MODULES */
-  if(has('open events','show events','go to events','open calendar'))return {text:'Opening events board...',action:()=>{setNav('events');aiToggle();}};
-  if(has('open calendar','show calendar'))return {text:'Opening calendar...',action:()=>{setNav('calendar');aiToggle();}};
-  if(has('open insights','show insights','analytics'))return {text:'Opening insights...',action:()=>{setNav('insights');aiToggle();}};
-  if(has('open materials','show materials','open inventory'))return {text:'Opening materials...',action:()=>{setNav('materials');aiToggle();}};
-  if(has('open staff'))return {text:'Opening staff...',action:()=>{setNav('staff');aiToggle();}};
-  if(has('open payment'))return {text:'Opening payments...',action:()=>{setNav('payments');aiToggle();}};
-  if(has('open settings'))return {text:'Opening settings...',action:()=>{setNav('settings');aiToggle();}};
+  if(has('open events','show events','go to events'))return {text:'Opening events board...',action:()=>setNav('events')};
+  if(has('open calendar','show calendar'))return {text:'Opening calendar...',action:()=>setNav('events')};
+  if(has('open insights','show insights','analytics'))return {text:'Opening insights...',action:()=>setNav('insights')};
+  if(has('open materials','show materials','open inventory','material mission'))return {text:'Opening materials...',action:()=>setNav('materials')};
+  if(has('open staff'))return {text:'Opening staff...',action:()=>setNav('staff')};
+  if(has('open payment'))return {text:'Opening payments...',action:()=>setNav('payments')};
+  if(has('open settings'))return {text:'Opening settings...',action:()=>setNav('settings')};
+  if(has('open design','show design'))return {text:'Opening design board...',action:()=>setNav('designs')};
+  if(has('open timeline'))return {text:'Opening timeline...',action:()=>setNav('timeline')};
   /* ACTIONS */
-  if(has('add event','new event','create event','book event'))return {text:'Opening new event form...',action:()=>{aiToggle();openEventForm();}};
-  if(has('add client','new client'))return {text:'Opening new client form...',action:()=>{aiToggle();openClientForm();}};
-  if(has('add payment','new payment','record payment'))return {text:'Opening payment form...',action:()=>{aiToggle();openPaymentForm();}};
-  if(has('add expense','new expense'))return {text:'Opening expense form...',action:()=>{aiToggle();openExpenseForm();}};
-  if(has('add staff','new staff'))return {text:'Opening staff form...',action:()=>{aiToggle();openStaffForm();}};
-  if(has('add material','new material'))return {text:'Opening material form...',action:()=>{aiToggle();openMaterialForm();}};
-  if(has('print today','print plan','print daily'))return {text:'Generating today plan PDF...',action:printTodayPlan};
+  if(has('add event','new event','create event','book event'))return {text:'Opening new event form...',action:()=>openEventForm()};
+  if(has('add client','new client'))return {text:'Opening new client form...',action:()=>openClientForm()};
+  if(has('add payment','new payment','record payment'))return aiAddPaymentIntent(q);
+  if(has('add expense','new expense'))return {text:'Opening expense form...',action:()=>openExpenseForm()};
+  if(has('add staff','new staff'))return {text:'Opening staff form...',action:()=>openStaffForm()};
+  if(has('add vendor','new vendor'))return {text:'Opening vendor form...',action:()=>openVendorForm()};
+  if(has('add material','new material'))return {text:'Opening material form...',action:()=>openMaterialForm()};
+  if(has('add checklist','create checklist'))return {text:'Opening checklist form...',action:()=>openChecklistForm()};
+  if(has('add timeline','add task'))return {text:'Opening timeline form...',action:()=>openTimelineForm()};
+  if(has('print today','print plan','print daily','today plan'))return {text:'Generating today plan...',action:printTodayPlan};
   if(has('export','backup','download data'))return {text:'Downloading full backup...',action:exportAll};
-  if(has('demo','sample data','test data'))return {text:'Loading demo data... (check Settings to confirm)',action:()=>{setNav('settings');aiToggle();}};
+  if(has('demo','sample data','test data'))return {text:'Loading demo data... opening Settings to confirm.',action:()=>setNav('settings')};
+  /* BULK WHATSAPP REMINDERS */
+  if(has('whatsapp reminder','bulk reminder','send reminder','generate whatsapp'))return {text:'Opening bulk balance reminders...',action:sendBulkBalanceReminders};
   /* WHO IS BUSIEST */
   if(has('busiest staff','top staff','best staff','star performer'))return aiBusiestStaff();
   /* WHO OWES */
-  if(has('who owes','client balance','client due'))return aiClientDue();
+  if(has('who owes','client balance','client due','top client'))return aiClientDue();
   /* RANDOM TIPS */
   if(has('tip','advice','idea','help me grow'))return aiTip();
   /* HOW DO I */
   if(has('how do i','how to'))return aiHowTo(q);
   /* GREETING */
-  if(has('hi','hello','hey','namaste'))return {text:`Hello! 👋 ${AI.greetings[Math.floor(Math.random()*AI.greetings.length)]}`};
+  if(has('hi ','hello','hey','namaste','good morning','good evening','good afternoon'))return {text:`Hello! 👋 ${AI.greetings[Math.floor(Math.random()*AI.greetings.length)]}`};
   if(has('thank','thanks'))return {text:`You're welcome! 💜 Let me know if you need anything else.`};
-  if(has('joke'))return {text:`Why did the decorator get fired from the bakery? They kept arranging the donuts in centerpieces. 😄`};
+  if(has('joke'))return {text:`Why did the decorator quit the bakery? They kept arranging the donuts in centerpieces. 😄`};
   /* DEFAULT */
-  return {text:`I'm not sure how to help with that yet. Try asking about <b>today's plan</b>, <b>overdue payments</b>, <b>next event</b>, <b>low stock</b>, <b>quick stats</b>, or say <b>"add event"</b> / <b>"open insights"</b>.`};
+  return {text:`I'm not sure how to help with that yet. Try asking about <b>today's plan</b>, <b>high risk events</b>, <b>pending payments</b>, <b>material not packed</b>, <b>staff free today</b>, <b>vendor dues</b>, <b>revenue this month</b>, or commands like <b>"add event"</b> / <b>"add payment 5000 for Priya"</b>.`};
+}
+
+/* New AI helpers */
+function aiRiskEvents(){
+  const list=State.events.filter(e=>!['Cancelled','Completed','Dismantled','Event Done'].includes(e.status)).map(e=>({e,r:riskOf(e)})).filter(x=>x.r.level==='red'||x.r.level==='amber');
+  list.sort((a,b)=>(a.r.level==='red'?0:1)-(b.r.level==='red'?0:1));
+  if(!list.length)return{text:'✅ No risky events! Great job — all events are on track.'};
+  const top=list.slice(0,6);
+  return{text:`<b>⚠ ${list.length} event${list.length>1?'s':''} need attention:</b><ul style="margin:6px 0 0 18px">${top.map(({e,r})=>`<li><b style="color:var(--${r.level==='red'?'danger':'warning'})">${r.level.toUpperCase()}</b> — ${esc(e.eventType)} for ${esc(clientName(e.clientId))} on ${dt(e.date)}<br><small>${esc(r.reasons.join(', '))}</small></li>`).join('')}</ul><div class="chat-actions"><button onclick="setNav('events')">Open Events</button><button onclick="aiNavAsk('suggest priorities')">Suggest fixes</button></div>`};
+}
+function aiThisWeek(){
+  const evts=State.events.filter(e=>{const d=daysBetween(e.date,today());return d>=0&&d<=7&&e.status!=='Cancelled';}).sort((a,b)=>new Date(a.date)-new Date(b.date));
+  if(!evts.length)return{text:'No events scheduled in the next 7 days.'};
+  return{text:`<b>📅 This week — ${evts.length} event${evts.length>1?'s':''}:</b><ul style="margin:6px 0 0 18px">${evts.map(e=>`<li><b>${dt(e.date)}</b> — ${esc(e.eventType)} for ${esc(clientName(e.clientId))} (${esc(e.area||e.venue||'')})</li>`).join('')}</ul>`};
+}
+function aiMaterialPending(){
+  const evts=State.events.filter(e=>!['Cancelled','Completed','Dismantled','Event Done'].includes(e.status));
+  const items=[];
+  evts.forEach(e=>{
+    const ckl=State.checklists.filter(c=>c.eventId===e.id&&(c.packed||0)<(c.required||0));
+    ckl.forEach(c=>items.push({e,c,gap:c.required-c.packed}));
+  });
+  if(!items.length)return{text:'✅ All materials packed across upcoming events!'};
+  items.sort((a,b)=>new Date(a.e.date)-new Date(b.e.date));
+  const byEvent={};items.forEach(i=>{byEvent[i.e.id]=byEvent[i.e.id]||{e:i.e,gaps:[]};byEvent[i.e.id].gaps.push(`${i.c.materialName} ×${i.gap}`);});
+  const grouped=Object.values(byEvent).slice(0,5);
+  return{text:`<b>📦 ${items.length} unpacked items across ${grouped.length} events:</b><ul style="margin:6px 0 0 18px">${grouped.map(g=>`<li><b>${esc(g.e.eventType)}</b> — ${esc(clientName(g.e.clientId))} (${dt(g.e.date)})<br><small>${esc(g.gaps.join(', '))}</small></li>`).join('')}</ul><div class="chat-actions"><button onclick="setNav('materials')">Open Mission Board</button></div>`};
+}
+function aiStaffStatus(){
+  const tStr=today();
+  const busyToday=new Set();
+  State.events.filter(e=>e.date===tStr&&!['Cancelled','Completed'].includes(e.status)).forEach(e=>(e.staffIds||[]).forEach(id=>busyToday.add(id)));
+  const free=State.staff.filter(s=>s.available&&!busyToday.has(s.id));
+  const busy=State.staff.filter(s=>busyToday.has(s.id));
+  return{text:`<b>👥 Staff today (${dt(tStr)}):</b><br>🟢 Free: <b>${free.length}</b>${free.length?'<br>'+free.slice(0,8).map(s=>`• ${esc(s.name)} (${esc(s.role)})`).join('<br>'):''}<br>🔴 Busy: <b>${busy.length}</b>${busy.length?'<br>'+busy.slice(0,5).map(s=>`• ${esc(s.name)}`).join('<br>'):''}<div class="chat-actions"><button onclick="setNav('staff')">Open Staff</button></div>`};
+}
+function aiVendorDues(){
+  const list=State.vendors.filter(v=>(v.due||0)>0).sort((a,b)=>(b.due||0)-(a.due||0));
+  if(!list.length)return{text:'✅ All vendor dues cleared!'};
+  const total=list.reduce((s,v)=>s+(v.due||0),0);
+  return{text:`<b>🚚 ${list.length} vendor${list.length>1?'s':''} owed ${fmt(total)}:</b><ul style="margin:6px 0 0 18px">${list.slice(0,6).map(v=>`<li>${esc(v.name)} (${esc(v.category)}) — <b style="color:var(--danger)">${fmt(v.due)}</b></li>`).join('')}</ul><div class="chat-actions"><button onclick="setNav('vendors')">Open Vendors</button></div>`};
+}
+function aiPopularPackage(){
+  const map={};State.events.forEach(e=>{const p=$byId(State.packages,e.packageId);if(p)map[p.name]=(map[p.name]||0)+1;});
+  const list=Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  if(!list.length)return{text:'No package usage data yet.'};
+  return{text:`<b>📦 Top packages by booking:</b><ul style="margin:6px 0 0 18px">${list.map(([n,c])=>`<li>${esc(n)} — <b>${c} booking${c>1?'s':''}</b></li>`).join('')}</ul>`};
+}
+function aiEventsByArea(q){
+  const m=q.match(/events?\s+in\s+([a-z\s]+)/i);if(!m)return{text:'Tell me an area. e.g. "events in Sakchi"'};
+  const area=m[1].trim();
+  const list=State.events.filter(e=>(e.area||'').toLowerCase().includes(area.toLowerCase())||(e.venue||'').toLowerCase().includes(area.toLowerCase())).sort((a,b)=>new Date(a.date)-new Date(b.date));
+  if(!list.length)return{text:`No events found in <b>${esc(area)}</b>.`};
+  return{text:`<b>📍 ${list.length} event${list.length>1?'s':''} in ${esc(area)}:</b><ul style="margin:6px 0 0 18px">${list.slice(0,8).map(e=>`<li>${esc(e.eventType)} — ${esc(clientName(e.clientId))} (${dt(e.date)})</li>`).join('')}</ul>`};
+}
+function aiEventsByType(t){
+  const list=State.events.filter(e=>e.eventType===t&&!['Cancelled'].includes(e.status)).sort((a,b)=>new Date(a.date)-new Date(b.date));
+  if(!list.length)return{text:`No ${t} events.`};
+  return{text:`<b>${t} events (${list.length}):</b><ul style="margin:6px 0 0 18px">${list.slice(0,8).map(e=>`<li>${dt(e.date)} — ${esc(clientName(e.clientId))} • ${esc(e.area||e.venue||'')} • <span class="badge">${esc(e.status)}</span></li>`).join('')}</ul>`};
+}
+function aiAddPaymentIntent(q){
+  /* Try to parse 'add payment 5000 for priya' */
+  const m=q.match(/(\d{2,7})\s*(?:rs|inr|rupees|₹)?\s*(?:for|to)\s+([a-z\s]+)/i);
+  if(!m)return{text:'Opening payment form...',action:()=>openPaymentForm()};
+  const amt=+m[1];const name=m[2].trim().toLowerCase();
+  const cli=State.clients.find(c=>c.name.toLowerCase().includes(name));
+  if(!cli)return{text:`No client matching "${esc(m[2])}". Opening blank payment form.`,action:()=>openPaymentForm()};
+  const events=State.events.filter(e=>e.clientId===cli.id&&e.status!=='Cancelled').sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const ev=events[0];
+  if(!ev)return{text:`Found ${esc(cli.name)} but no events yet. Opening payment form.`,action:()=>openPaymentForm()};
+  const bal=Math.max(0,(ev.total||0)-(ev.advancePaid||0)-(ev.balancePaid||0));
+  return{text:`Found <b>${esc(cli.name)}</b> — ${esc(ev.eventType)} on ${dt(ev.date)}. Balance is <b>${fmt(bal)}</b>.<br>Confirm adding <b>${fmt(amt)}</b> as payment?<div class="chat-actions"><button onclick="aiConfirmPayment('${ev.id}',${amt})">Confirm</button><button onclick="aiNavAsk('cancel')">Cancel</button></div>`};
+}
+function aiConfirmPayment(eventId,amount){
+  const ev=$byId(State.events,eventId);if(!ev)return toast('Event not found','error');
+  const type=(ev.advancePaid||0)>0?'Balance':'Advance';
+  State.payments.push({id:uid('pay'),eventId:ev.id,clientId:ev.clientId,date:today(),amount,type,mode:'Cash',notes:'Added via Decor AI'});
+  if(type==='Advance')ev.advancePaid=(ev.advancePaid||0)+amount;else ev.balancePaid=(ev.balancePaid||0)+amount;
+  const bal=Math.max(0,(ev.total||0)-(ev.advancePaid||0)-(ev.balancePaid||0));
+  ev.paymentStatus=ev.advancePaid?(bal<=0?'Paid':'Partial'):'Unpaid';
+  save('events');save('payments');logAction('AI: Payment added',fmt(amount));Snd.payment();confettiBurst();
+  const html=`✅ Payment of <b>${fmt(amount)}</b> saved. New balance: <b>${fmt(bal)}</b>.<div class="chat-actions"><button onclick="printEventCard('${eventId}')">Print Receipt</button><button onclick="waEvent('${eventId}','balance')">WhatsApp Confirmation</button></div>`;
+  State.chat=State.chat||[];State.chat.push({who:'bot',html,at:Date.now()});
+  const ca=$('#chatArea');
+  if(ca){const b=document.createElement('div');b.className='chat-bubble bot';b.innerHTML=html;ca.appendChild(b);ca.scrollTop=ca.scrollHeight;if(window.lucide)lucide.createIcons({nodes:[b]});}
+  toast('Payment recorded ✓');
 }
 
 function aiTodayPlan(){
@@ -2371,14 +2723,14 @@ function aiNextEvent(){
   const upcoming=State.events.filter(e=>e.date>=today()&&!['Cancelled','Completed','Dismantled'].includes(e.status)).sort((a,b)=>new Date(a.date)-new Date(b.date));
   if(!upcoming.length)return{text:'No upcoming events. Time to find new clients! 🚀'};
   const n=upcoming[0];const days=daysBetween(today(),n.date);
-  return{text:`<b>⏭ Next event in ${days} day${days===1?'':'s'}:</b><br>${esc(n.eventType)} — <b>${esc(clientName(n.clientId))}</b> @ ${esc(n.venue||'TBD')}<br>${dt(n.date)} • ${esc(n.startTime||'')}<br>Total ${fmt(n.total)} • Status: ${esc(n.status)}<br><button class="btn btn-sm btn-primary mt-2" onclick="aiToggle();openEventDrawer('${n.id}')"><svg data-lucide=\\"eye\\"></svg> View</button>`};
+  return{text:`<b>⏭ Next event in ${days} day${days===1?'':'s'}:</b><br>${esc(n.eventType)} — <b>${esc(clientName(n.clientId))}</b> @ ${esc(n.venue||'TBD')}<br>${dt(n.date)} • ${esc(n.startTime||'')}<br>Total ${fmt(n.total)} • Status: ${esc(n.status)}<br><button class="btn btn-sm btn-primary mt-2" onclick="openEventDrawer('${n.id}')"><svg data-lucide=\\"eye\\"></svg> View</button>`};
 }
 function aiOverdue(){
   const pending=State.events.filter(e=>(e.total||0)-(e.advancePaid||0)-(e.balancePaid||0)>0&&e.status!=='Cancelled').sort((a,b)=>new Date(a.date)-new Date(b.date));
   const totalPending=pending.reduce((s,e)=>s+((e.total||0)-(e.advancePaid||0)-(e.balancePaid||0)),0);
   if(!pending.length)return{text:'🎉 All balances cleared! Beautiful.'};
   const overdue=pending.filter(e=>daysBetween(today(),e.date)<0);
-  return{text:`<b>💰 ${pending.length} pending balance${pending.length>1?'s':''}</b> totalling <b>${fmt(totalPending)}</b>.<br>${overdue.length?`<b style="color:var(--danger)">⚠ ${overdue.length} overdue</b>`:''}<ul style="margin:4px 0 0 18px">${pending.slice(0,5).map(e=>`<li>${esc(clientName(e.clientId))} — ${fmt((e.total||0)-(e.advancePaid||0)-(e.balancePaid||0))} (${dt(e.date)})</li>`).join('')}</ul><button class="btn btn-sm btn-primary mt-2" onclick="aiToggle();sendBulkBalanceReminders()"><svg data-lucide=\\"message-circle\\"></svg> Send Bulk Reminder</button>`};
+  return{text:`<b>💰 ${pending.length} pending balance${pending.length>1?'s':''}</b> totalling <b>${fmt(totalPending)}</b>.<br>${overdue.length?`<b style="color:var(--danger)">⚠ ${overdue.length} overdue</b>`:''}<ul style="margin:4px 0 0 18px">${pending.slice(0,5).map(e=>`<li>${esc(clientName(e.clientId))} — ${fmt((e.total||0)-(e.advancePaid||0)-(e.balancePaid||0))} (${dt(e.date)})</li>`).join('')}</ul><button class="btn btn-sm btn-primary mt-2" onclick="sendBulkBalanceReminders()"><svg data-lucide=\\"message-circle\\"></svg> Send Bulk Reminder</button>`};
 }
 function aiWeekRevenue(){
   const from=new Date();from.setDate(from.getDate()-7);const fromStr=from.toISOString().slice(0,10);
@@ -2396,7 +2748,7 @@ function aiLowStock(){
   const inUse={};State.checklists.forEach(c=>{const ev=$byId(State.events,c.eventId);if(ev&&!['Completed','Dismantled','Cancelled'].includes(ev.status))inUse[c.materialId]=(inUse[c.materialId]||0)+(c.required||0);});
   const low=State.materials.filter(m=>(m.qty||0)-(inUse[m.id]||0)<=2).sort((a,b)=>((a.qty||0)-(inUse[a.id]||0))-((b.qty||0)-(inUse[b.id]||0)));
   if(!low.length)return{text:'✅ Stock looks healthy! No items running low.'};
-  return{text:`<b>📦 ${low.length} material${low.length>1?'s':''} running low:</b><ul style="margin:4px 0 0 18px">${low.slice(0,8).map(m=>`<li>${esc(m.name)} — ${(m.qty||0)-(inUse[m.id]||0)} left</li>`).join('')}</ul><button class="btn btn-sm btn-primary mt-2" onclick="aiToggle();setNav('materials')">Open Inventory</button>`};
+  return{text:`<b>📦 ${low.length} material${low.length>1?'s':''} running low:</b><ul style="margin:4px 0 0 18px">${low.slice(0,8).map(m=>`<li>${esc(m.name)} — ${(m.qty||0)-(inUse[m.id]||0)} left</li>`).join('')}</ul><button class="btn btn-sm btn-primary mt-2" onclick="setNav('materials')">Open Inventory</button>`};
 }
 function aiBirthdays(){
   const upcoming=[];State.clients.forEach(c=>{if(!c.birthday)return;const b=new Date(c.birthday);const today_d=new Date();b.setFullYear(today_d.getFullYear());if(b<today_d)b.setFullYear(today_d.getFullYear()+1);const diff=Math.round((b-today_d)/86400000);if(diff<=14)upcoming.push({client:c,days:diff,date:b});});
@@ -2427,7 +2779,7 @@ function aiFindClient(q){
   const name=m[1].trim().toLowerCase();
   const found=State.clients.filter(c=>c.name.toLowerCase().includes(name)||(c.phone||'').includes(name));
   if(!found.length)return{text:`No client matching "${esc(m[1])}".`};
-  return{text:`<b>Found ${found.length} client${found.length>1?'s':''}:</b><ul style="margin:4px 0 0 18px">${found.slice(0,5).map(c=>`<li><b>${esc(c.name)}</b> — ${esc(c.phone)} <button class="btn btn-sm" onclick="aiToggle();openClientForm('${c.id}')">Open</button></li>`).join('')}</ul>`};
+  return{text:`<b>Found ${found.length} client${found.length>1?'s':''}:</b><ul style="margin:4px 0 0 18px">${found.slice(0,5).map(c=>`<li><b>${esc(c.name)}</b> — ${esc(c.phone)} <button class="btn btn-sm" onclick="openClientForm('${c.id}')">Open</button></li>`).join('')}</ul>`};
 }
 function aiBusiestStaff(){
   const counts={};State.events.forEach(e=>{(e.staffIds||[]).forEach(sid=>{counts[sid]=(counts[sid]||0)+1;});});
